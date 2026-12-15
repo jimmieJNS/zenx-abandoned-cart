@@ -1,0 +1,41 @@
+# zenX Abandoned Cart — Instructions
+
+## Where
+
+Admin > **Customers > zenX Abandoned Cart**.
+
+## Set it up (in this order)
+
+1. **Settings** — sequence delays (first reminder, second/third intervals,
+   maximum reminders), ignore carts older than, maximum per run, daily
+   send time + timezone, sender name/email/reply-to, store address.
+2. **Coupon (optional)** — off by default. To use one, create the coupon
+   first in Gift Certificates/Coupons, then enter its exact code here,
+   choose which reminder it starts in, and edit the coupon text.
+3. **Templates** — subject and body for reminders 1–3. Placeholders:
+   `{first_name}` `{last_name}` `{store_name}` `{items}` `{cart_url}`
+   `{coupon_code}` `{coupon_text}` `{store_address}` `{unsubscribe_url}`.
+   Save settings.
+4. **Test email** — send reminder 1/2/3 to yourself and check it.
+5. **Dry run** — shows exactly who would be emailed right now, their items,
+   and a preview. Nobody is emailed in a dry run.
+6. **Approve & enable** — tick the approval box and enable. Automatic
+   reminders then send once a day at/after the send time via the hourly
+   cron. Watch the first real run in Send history.
+
+## Safety rules built in
+
+- Nothing sends until enabled **and** approved for the exact current
+  settings **and** the store's global `SEND_EMAILS` is true.
+- Changing any sending setting turns automatic sending off until a new
+  dry run is approved.
+- Guests/POS guest, invalid emails, opt-outs, and customers who ordered
+  since leaving the cart are skipped. Guest carts are not covered.
+- Every email has a signed unsubscribe link; STOP replies can be added
+  under Opt-outs.
+- **Pause automatic sending** stops the sequence without losing approval.
+
+## Install / upgrade / uninstall / purge
+
+See `README.md` in this package for install (Plugin Manager), the hourly
+cron line, upgrade, uninstall, purge SQL, and external services (none).
