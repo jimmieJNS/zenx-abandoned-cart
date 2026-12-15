@@ -1,0 +1,87 @@
+<?php
+use Zencart\PluginSupport\ScriptedInstaller as ScriptedInstallBase;
+
+/**
+ * zenX Abandoned Cart installer. Idempotent. Fresh installs start with
+ * automatic sending OFF and unapproved; a dry run must be reviewed and
+ * approved in Customers > zenX Abandoned Cart before anything can send.
+ * Legacy JNS_ABANDONED_CART_* values (delay/interval/max/subject) are
+ * carried into the new settings when present. Uninstall removes the menu
+ * and settings; reminder/opt-out/history tables are kept (purge SQL in
+ * README) so a reinstall does not re-email people or lose opt-outs.
+ */
+class ScriptedInstaller extends ScriptedInstallBase
+{
+    protected function executeInstall()
+    {
+        global $db;
+        require_once dirname(__DIR__) . '/catalog/includes/classes/JnsAbandonedCartManager.php';
+        $manager = new JnsAbandonedCartManager();
+        $manager->ensureSchema();
+
+        $legacy = [
+            'DELAY_DAYS' => 'JNS_ABANDONED_CART_DELAY_DAYS',
+            'INTERVAL2_DAYS' => 'JNS_ABANDONED_CART_INTERVAL_DAYS',
+            'MAX_REMINDERS' => 'JNS_ABANDONED_CART_MAX_REMINDERS',
+            'MAX_AGE_DAYS' => 'JNS_ABANDONED_CART_MAX_AGE_DAYS',
+            'MAX_PER_RUN' => 'JNS_ABANDONED_CART_MAX_PER_RUN',
+            'SUBJECT1' => 'JNS_ABANDONED_CART_SUBJECT',
+        ];
+        $groupId = $manager->configGroupId();
+        $sort = 10;
+        foreach (JnsAbandonedCartManager::settingDefs() as $short => [$title, $default]) {
+            $key = JnsAbandonedCartManager::PREFIX . $short;
+            $existing = $manager->rawConfig($key);
+            if ($existing !== null) { $sort++; continue; }
+            $value = $default;
+            if (isset($legacy[$short])) {
+                $old = $manager->rawConfig($legacy[$short]);
+                if ($old !== null && $old !== '') $value = $old;
+            }
+            if ($short === 'SENDER_NAME') $value = (string)$manager->rawConfig('STORE_NAME', 'Store');
+            if ($short === 'SENDER_EMAIL') $value = (string)($manager->rawConfig('EMAIL_FROM') ?: $manager->rawConfig('STORE_OWNER_EMAIL_ADDRESS', ''));
+            if ($short === 'REPLY_TO') $value = (string)($manager->rawConfig('EMAIL_FROM') ?: $manager->rawConfig('STORE_OWNER_EMAIL_ADDRESS', ''));
+            if ($short === 'STORE_ADDRESS') $value = trim(strip_tags((string)$manager->rawConfig('STORE_NAME_ADDRESS', '')));
+            if ($short === 'SECRET') $value = bin2hex(random_bytes(32));
+            if ($short === 'ENABLED' || $short === 'APPROVED') $value = '0';
+            $this->addConfigurationKey($key, [
+                'configuration_title' => $title,
+                'configuration_value' => $value,
+                'configuration_description' => 'Managed in Customers > zenX Abandoned Cart.',
+                'configuration_group_id' => $groupId,
+                'sort_order' => $sort++,
+            ]);
+        }
+        // Secret must exist even on upgrade paths where the row was blank.
+        if (trim((string)$manager->rawConfig(JnsAbandonedCartManager::PREFIX . 'SECRET', '')) === '') {
+            $manager->saveSetting('SECRET', bin2hex(random_bytes(32)));
+        }
+        zen_deregister_admin_pages(['customersJnsAbandonedCart']);
+        zen_register_admin_page('customersJnsAbandonedCart', 'BOX_CUSTOMERS_JNS_ABANDONED_CART',
+            'FILENAME_JNS_ABANDONED_CART', '', 'customers', 'Y', 93);
+        $db->Execute("INSERT IGNORE INTO " . TABLE_ADMIN_PAGES_TO_PROFILES
+            . " (profile_id, page_key) VALUES (1, 'customersJnsAbandonedCart')");
+        parent::executeInstall();
+        return true;
+    }
+
+    protected function executeUpgrade($oldVersion)
+    {
+        $this->executeInstall();
+        parent::executeUpgrade($oldVersion);
+        return true;
+    }
+
+    protected function executeUninstall()
+    {
+        require_once dirname(__DIR__) . '/catalog/includes/classes/JnsAbandonedCartManager.php';
+        zen_deregister_admin_pages(['customersJnsAbandonedCart']);
+        $keys = [];
+        foreach (array_keys(JnsAbandonedCartManager::settingDefs()) as $short) {
+            $keys[] = JnsAbandonedCartManager::PREFIX . $short;
+        }
+        $this->deleteConfigurationKeys($keys);
+        parent::executeUninstall();
+        return true;
+    }
+}
