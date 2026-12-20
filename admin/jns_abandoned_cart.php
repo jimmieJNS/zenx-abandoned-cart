@@ -5,6 +5,7 @@ global $messageStack;
 require_once dirname(__DIR__) . '/catalog/includes/classes/JnsAbandonedCartManager.php';
 $manager = new JnsAbandonedCartManager();
 $manager->ensureSchema();
+$cleanup = $manager->cleanupHistory();
 $e = static fn($v) => htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
 $tokenField = '<input type="hidden" name="securityToken" value="' . $e($_SESSION['securityToken'] ?? '') . '">';
 $dryResult = null;
@@ -21,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $ints = [
             'DELAY_DAYS' => [0, 60], 'INTERVAL2_DAYS' => [0, 60], 'INTERVAL3_DAYS' => [0, 60],
             'MAX_REMINDERS' => [1, 3], 'MAX_AGE_DAYS' => [1, 365], 'MAX_PER_RUN' => [1, 500],
-            'COUPON_STEP' => [1, 3],
+            'COUPON_STEP' => [1, 3], 'HISTORY_RETENTION_DAYS' => [0, 3650],
         ];
         foreach ($ints as $key => [$min, $max]) {
             $manager->saveSetting($key, (string)max($min, min($max, (int)($_POST[$key] ?? $min))));
@@ -251,6 +252,8 @@ Send to the currently eligible recipients right now (only works when enabled + a
 <div><label>Maximum emails per run</label><input class="form-control" type="number" min="1" max="500" name="MAX_PER_RUN" value="<?php echo $e($s['MAX_PER_RUN']); ?>"></div>
 <div><label>Automatic send time</label><input class="form-control" type="time" name="SEND_TIME" value="<?php echo $e($s['SEND_TIME']); ?>">
 <p class="hint">Hourly cron sends once a day at/after this time.</p></div>
+<div><label>Auto-delete send history older than (days)</label><input class="form-control" type="number" min="0" max="3650" name="HISTORY_RETENTION_DAYS" value="<?php echo $e($s['HISTORY_RETENTION_DAYS']); ?>">
+<p class="hint">Deletes old send-history/email-log rows only — never carts or opt-outs. 0 = off. Runs on this page and hourly cron.<?php if (($s['LAST_CLEANUP_AT'] ?? '') !== '') { ?> Last cleanup: <?php echo $e($s['LAST_CLEANUP_AT']); ?>, deleted <?php echo $e($s['LAST_CLEANUP_COUNT']); ?> row(s).<?php } ?></p></div>
 <div><label>Timezone</label><input class="form-control" type="text" name="TIMEZONE" value="<?php echo $e($s['TIMEZONE']); ?>"></div>
 </div>
 

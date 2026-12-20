@@ -43,6 +43,9 @@ class JnsAbandonedCartManager
             'LAST_DRY_RUN_COUNT' => ['Last Dry Run Recipient Count', '0'],
             'LAST_DRY_RUN_HASH' => ['Last Dry Run Settings Hash', ''],
             'LAST_AUTO_RUN_DATE' => ['Last Automatic Run Date', ''],
+            'HISTORY_RETENTION_DAYS' => ['Auto-Delete Send History Older Than (days, 0=off)', '14'],
+            'LAST_CLEANUP_AT' => ['Last History Cleanup At', ''],
+            'LAST_CLEANUP_COUNT' => ['Last History Cleanup Deleted Count', '0'],
             'DELAY_DAYS' => ['First Reminder Delay (days after basket date)', '1'],
             'INTERVAL2_DAYS' => ['Second Reminder Interval (days after first)', '3'],
             'INTERVAL3_DAYS' => ['Third Reminder Interval (days after second)', '4'],
@@ -502,6 +505,27 @@ class JnsAbandonedCartManager
     {
         $this->ensureSchema();
         return $this->pdo->query('SELECT * FROM `' . $this->table('zenx_abandoned_cart_optouts') . '` ORDER BY date_added DESC LIMIT 200')->fetchAll();
+    }
+
+    /**
+     * Auto-delete send-history (email log) rows older than the configured
+     * retention. Only zenx_abandoned_cart_history rows are touched — never
+     * customer carts, reminder tracking, opt-outs, or scart. Retention 0
+     * disables cleanup. Returns ['days'=>int,'deleted'=>int].
+     */
+    public function cleanupHistory(): array
+    {
+        $this->ensureSchema();
+        $days = max(0, min(3650, (int)$this->settings(true)['HISTORY_RETENTION_DAYS']));
+        if ($days === 0) return ['days' => 0, 'deleted' => 0];
+        $st = $this->pdo->prepare('DELETE FROM `' . $this->table('zenx_abandoned_cart_history')
+            . '` WHERE date_added < DATE_SUB(NOW(), INTERVAL ? DAY)');
+        $st->bindValue(1, $days, PDO::PARAM_INT);
+        $st->execute();
+        $deleted = $st->rowCount();
+        $this->saveSetting('LAST_CLEANUP_AT', (new DateTimeImmutable('now', $this->timezone()))->format('Y-m-d H:i:s'));
+        $this->saveSetting('LAST_CLEANUP_COUNT', (string)$deleted);
+        return ['days' => $days, 'deleted' => $deleted];
     }
 
     public function history(int $limit = 50): array

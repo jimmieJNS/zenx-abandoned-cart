@@ -11,7 +11,7 @@
  * Gates for any real send: plugin installed/enabled, automatic sending
  * enabled in admin, owner approval of the exact reviewed settings, and
  * global SEND_EMAILS=true. Schedule --auto hourly, for example:
- *   5 * * * * www-data /usr/bin/php /path/to/zc_plugins/JnsAbandonedCart/v1.0.0/cron/zenx_abandoned_cart_cron.php --auto >> /path/to/private/abandoned-cart.log 2>&1
+ *   5 * * * * www-data /usr/bin/php /path/to/zc_plugins/JnsAbandonedCart/v1.0.1/cron/zenx_abandoned_cart_cron.php --auto >> /path/to/private/abandoned-cart.log 2>&1
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -34,6 +34,12 @@ $now = new DateTimeImmutable('now', $tz);
 echo '[' . $now->format('Y-m-d H:i:s T') . "] zenX Abandoned Cart mode=$mode"
     . ' enabled=' . $s['ENABLED'] . ' approved=' . ($manager->isApproved() ? '1' : '0')
     . ' SEND_EMAILS=' . ($manager->sendEmailsEnabled() ? 'true' : 'false') . "\n";
+
+if ($mode !== 'dry') {
+    $cleanup = $manager->cleanupHistory();
+    echo "History cleanup: retention {$cleanup['days']} day(s), deleted {$cleanup['deleted']} row(s).\n";
+    $s = $manager->settings(true);
+}
 
 if ($mode === 'dry') {
     $result = $manager->candidates();

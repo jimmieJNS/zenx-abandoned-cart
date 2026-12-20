@@ -39,3 +39,8 @@ Admin > **Customers > zenX Abandoned Cart**.
 
 See `README.md` in this package for install (Plugin Manager), the hourly
 cron line, upgrade, uninstall, purge SQL, and external services (none).
+
+
+## Send-history auto-delete
+
+Settings include **Auto-delete send history older than (days)**, default 14; set 0 to turn it off. Cleanup runs when the admin page loads and on the hourly cron, deletes only send-history/email-log rows older than that many days (never customer carts, reminder tracking, or opt-outs), and records the last cleanup time and deleted count in settings.
