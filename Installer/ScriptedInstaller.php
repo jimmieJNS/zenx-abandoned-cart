@@ -12,6 +12,44 @@ use Zencart\PluginSupport\ScriptedInstaller as ScriptedInstallBase;
  */
 class ScriptedInstaller extends ScriptedInstallBase
 {
+
+    /** ScriptedInstallHelpers (addConfigurationKey/deleteConfigurationKeys)
+     *  arrived in Zen Cart 2.0.1; on 2.0.0 do the same work directly. */
+    private function zenxAddConfigurationKey(string $key, array $properties): void
+    {
+        if (method_exists($this, 'addConfigurationKey')) {
+            $this->addConfigurationKey($key, $properties);
+            return;
+        }
+        global $db;
+        $configTable = defined('TABLE_CONFIGURATION') ? TABLE_CONFIGURATION
+            : (defined('DB_PREFIX') ? (string)DB_PREFIX : '') . 'configuration';
+        $exists = $db->Execute("SELECT configuration_id FROM " . $configTable
+            . " WHERE configuration_key = '" . $db->prepare_input($key) . "' LIMIT 1");
+        if (!$exists->EOF) return;
+        $data = ['configuration_key' => $key, 'date_added' => 'now()'];
+        foreach (['configuration_title', 'configuration_value', 'configuration_description',
+                  'configuration_group_id', 'sort_order', 'use_function', 'set_function',
+                  'val_function'] as $field) {
+            if (isset($properties[$field])) $data[$field] = $properties[$field];
+        }
+        zen_db_perform($configTable, $data);
+    }
+
+    private function zenxDeleteConfigurationKeys(array $keys): void
+    {
+        if (method_exists($this, 'deleteConfigurationKeys')) {
+            $this->deleteConfigurationKeys($keys);
+            return;
+        }
+        if (empty($keys)) return;
+        global $db;
+        $configTable = defined('TABLE_CONFIGURATION') ? TABLE_CONFIGURATION
+            : (defined('DB_PREFIX') ? (string)DB_PREFIX : '') . 'configuration';
+        $list = implode("','", array_map(static fn ($v) => $db->prepare_input((string)$v), $keys));
+        $db->Execute("DELETE FROM " . $configTable
+            . " WHERE configuration_key IN ('" . $list . "')");
+    }
     protected function executeInstall()
     {
         global $db;
@@ -44,7 +82,7 @@ class ScriptedInstaller extends ScriptedInstallBase
             if ($short === 'STORE_ADDRESS') $value = trim(strip_tags((string)$manager->rawConfig('STORE_NAME_ADDRESS', '')));
             if ($short === 'SECRET') $value = bin2hex(random_bytes(32));
             if ($short === 'ENABLED' || $short === 'APPROVED') $value = '0';
-            $this->addConfigurationKey($key, [
+            $this->zenxAddConfigurationKey($key, [
                 'configuration_title' => $title,
                 'configuration_value' => $value,
                 'configuration_description' => 'Managed in Customers > zenX Abandoned Cart.',
@@ -65,7 +103,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         return true;
     }
 
-    protected function executeUpgrade($oldVersion)
+    protected function executeUpgrade($oldVersion = null)
     {
         $this->executeInstall();
         parent::executeUpgrade($oldVersion);
@@ -80,7 +118,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         foreach (array_keys(JnsAbandonedCartManager::settingDefs()) as $short) {
             $keys[] = JnsAbandonedCartManager::PREFIX . $short;
         }
-        $this->deleteConfigurationKeys($keys);
+        $this->zenxDeleteConfigurationKeys($keys);
         parent::executeUninstall();
         return true;
     }

@@ -1,6 +1,6 @@
 # zenX Abandoned Cart
 
-Automatic abandoned-cart reminder emails for Zen Cart 2.2.x, with owner
+Automatic abandoned-cart reminder emails for Zen Cart 2.0.0 through 2.2.3, with owner
 approval before anything can send.
 
 ## What it does
@@ -47,7 +47,7 @@ Admin: **Customers > zenX Abandoned Cart**.
 6. Schedule the hourly cron (adjust user, PHP path, store path, log path):
 
    ```cron
-   5 * * * * www-data /usr/bin/php /path/to/store/zc_plugins/JnsAbandonedCart/v1.0.1/cron/zenx_abandoned_cart_cron.php --auto >> /path/to/private/abandoned-cart.log 2>&1
+   5 * * * * www-data /usr/bin/php /path/to/store/zc_plugins/JnsAbandonedCart/v1.0.2/cron/zenx_abandoned_cart_cron.php --auto >> /path/to/private/abandoned-cart.log 2>&1
    ```
 
    The runner only sends when the plugin is enabled, automatic sending is
@@ -92,3 +92,7 @@ GPL-2.0. See `LICENSE`.
 ## Send-history auto-delete
 
 Settings include **Auto-delete send history older than (days)**, default 14; set 0 to turn it off. Cleanup runs when the admin page loads and on the hourly cron, deletes only send-history/email-log rows older than that many days (never customer carts, reminder tracking, or opt-outs), and records the last cleanup time and deleted count in settings.
+
+## Compatibility and changelog
+
+- **v1.0.2 (2026-12-23):** Zen Cart **2.0.0 through 2.2.3**, PHP 8.0 or later (Zen Cart 2.2.x itself requires PHP 8.2+). Installer compatibility for Zen Cart 2.0.0/2.0.1 (ScriptedInstallHelpers arrived in 2.0.1 and the configuration-group signature changed in 2.1.0). No settings, data or feature changes.
