@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && !is_file('includes/application_top.php')) { die('Illegal Access'); }
 /** Customers > zenX Abandoned Cart: settings, dry run, approval, test, history. */
 require 'includes/application_top.php';
 global $messageStack;
